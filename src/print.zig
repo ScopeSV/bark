@@ -15,6 +15,7 @@ pub const Opts = struct {
     noColor: bool = false,
     noIcon: bool = false,
     noGit: bool = false,
+    showAll: bool = false,
 };
 
 const Summary = struct {
@@ -102,7 +103,7 @@ pub const Printer = struct {
         var it = dir.iterate();
 
         while (try it.next(self.io)) |entry| {
-            if (entry.name[0] == '.') continue;
+            if (!self.opts.showAll and entry.name[0] == '.') continue;
             try entries.append(self.alloc, .{ .name = try self.alloc.dupe(u8, entry.name), .kind = entry.kind, .inode = entry.inode });
         }
 

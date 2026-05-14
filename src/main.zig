@@ -33,6 +33,8 @@ pub fn parseArgs(args: []const []const u8) !printer.Opts {
             opts.size = true;
         } else if (std.mem.eql(u8, args[i], "--no-git")) {
             opts.noGit = true;
+        } else if (std.mem.eql(u8, args[i], "--all")) {
+            opts.showAll = true;
         } else {
             opts.path = args[i];
         }
