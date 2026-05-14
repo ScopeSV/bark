@@ -10,7 +10,7 @@ const print = std.debug.print;
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
-const tree = @import("tree");
+const oak = @import("oak");
 
 pub fn parseArgs(args: []const []const u8) !printer.Opts {
     var opts: printer.Opts = .{};
@@ -44,28 +44,28 @@ pub fn parseArgs(args: []const []const u8) !printer.Opts {
 }
 
 test "parseArgs defaults" {
-    const args = try parseArgs(&.{"tree"});
+    const args = try parseArgs(&.{"oak"});
     try std.testing.expectEqualStrings(".", args.path);
     try std.testing.expect(args.maxDepth == 1000);
 }
 
 test "parseArgs with path" {
-    const args = try parseArgs(&.{ "tree", "/bin" });
+    const args = try parseArgs(&.{ "oak", "/bin" });
     try std.testing.expectEqualStrings("/bin", args.path);
 }
 
 test "parseArgs with depth" {
-    const args = try parseArgs(&.{ "tree", "--depth", "5" });
+    const args = try parseArgs(&.{ "oak", "--depth", "5" });
     try std.testing.expect(args.maxDepth == 5);
 }
 
 test "parseArgs depth without value" {
-    const result = parseArgs(&.{ "tree", "--depth" });
+    const result = parseArgs(&.{ "oak", "--depth" });
     try std.testing.expectError(error.MissingDepth, result);
 }
 
 test "parseArgs depth with invalid value" {
-    const result = parseArgs(&.{ "tree", "--depth", "foo" });
+    const result = parseArgs(&.{ "oak", "--depth", "foo" });
     try std.testing.expectError(error.InvalidDepth, result);
 }
 
@@ -75,7 +75,7 @@ pub fn main(init: std.process.Init) !void {
     const argsInp = try init.minimal.args.toSlice(alloc);
     const args = parseArgs(argsInp) catch |err| {
         switch (err) {
-            error.InvalidDepth => print("Usage: tree [--depth N] [path]\n", .{}),
+            error.InvalidDepth => print("Usage: oak [--depth N] [path]\n", .{}),
             error.MissingDepth => print("Error: --depth flag requires a value\n", .{}),
         }
         return;
