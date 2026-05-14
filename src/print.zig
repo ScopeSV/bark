@@ -139,7 +139,7 @@ pub const Printer = struct {
 
             if (entry.kind == .directory) {
                 self.summary.dirs += 1;
-                const subDir = try dir.openDir(self.io, entry.name, .{ .iterate = true });
+                const subDir = dir.openDir(self.io, entry.name, .{ .iterate = true }) catch continue;
                 const childPrefix = try std.fmt.allocPrint(self.alloc, "{s}{s}", .{ prefix, connector.prefix() });
                 try self.printTree(subDir, childPrefix, depth + 1, fullPath);
             }

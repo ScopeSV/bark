@@ -66,5 +66,17 @@ pub fn printEntry(
     size: []const u8,
     gitStatus: []const u8,
 ) !void {
-    try writer.print("{s}{s}{s}{s}{s}{s}{s}{s}\n", .{ prefix, connector, color, icon, name, size, gitStatus, Color.reset.str() });
+    try writer.print(
+        "{s}{s}{s}{s}{s}{s}{s}{s}\n",
+        .{
+            prefix,
+            connector,
+            color,
+            icon,
+            name,
+            size,
+            gitStatus,
+            Color.reset.str(),
+        },
+    );
 }

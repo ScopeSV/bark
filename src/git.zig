@@ -23,12 +23,17 @@ pub fn statusLabel(status: ?[]const u8, noColor: bool) []const u8 {
 }
 
 pub fn getStatus(alloc: Allocator, io: Io, path: []const u8) !std.StringHashMap([]const u8) {
-    const result = try std.process.run(alloc, io, .{
+    const result = std.process.run(alloc, io, .{
         .argv = &.{ "git", "status", "--porcelain" },
         .cwd = .{ .path = path },
-    });
+    }) catch return std.StringHashMap([]const u8).init(alloc);
 
     var map = std.StringHashMap([]const u8).init(alloc);
+
+    switch (result.term) {
+        .exited => |code| if (code != 0) return map,
+        else => return map,
+    }
 
     var lines = std.mem.splitScalar(u8, result.stdout, '\n');
     while (lines.next()) |line| {
