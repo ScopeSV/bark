@@ -12,6 +12,25 @@ const Writer = std.Io.Writer;
 
 const oak = @import("oak");
 
+fn printHelp() void {
+    print(
+        \\Usage: oak [options] [path] / [path] [options]
+        \\
+        \\Options:
+        \\ --depth N      Max directory depth (default: 1000)
+        \\ --size         Show all file sizes
+        \\ --all          Show hidden files
+        \\ --no-color     Disable colors
+        \\ --no-icon      Disable icons
+        \\ --no-git       Disable git status
+        \\ -- -h, --help  Show this help
+        \\
+    , .{});
+}
+fn argMatch(arg: []const u8, long: []const u8, short: []const u8) bool {
+    return std.mem.eql(u8, arg, long) or std.mem.eql(u8, arg, short);
+}
+
 pub fn parseArgs(args: []const []const u8) !printer.Opts {
     var opts: printer.Opts = .{};
 
@@ -25,16 +44,19 @@ pub fn parseArgs(args: []const []const u8) !printer.Opts {
             opts.maxDepth = std.fmt.parseInt(usize, args[i], 10) catch {
                 return error.InvalidDepth;
             };
-        } else if (std.mem.eql(u8, args[i], "--no-color")) {
+        } else if (argMatch(args[i], "--no-color", "")) {
             opts.noColor = true;
-        } else if (std.mem.eql(u8, args[i], "--no-icon")) {
+        } else if (argMatch(args[i], "--no-icon", "")) {
             opts.noIcon = true;
-        } else if (std.mem.eql(u8, args[i], "--size")) {
+        } else if (argMatch(args[i], "--size", "-s")) {
             opts.size = true;
-        } else if (std.mem.eql(u8, args[i], "--no-git")) {
+        } else if (argMatch(args[i], "--no-git", "")) {
             opts.noGit = true;
-        } else if (std.mem.eql(u8, args[i], "--all")) {
+        } else if (argMatch(args[i], "--all", "-a")) {
             opts.showAll = true;
+        } else if (argMatch(args[i], "--help", "-h")) {
+            printHelp();
+            return error.Help;
         } else {
             opts.path = args[i];
         }
@@ -77,6 +99,7 @@ pub fn main(init: std.process.Init) !void {
         switch (err) {
             error.InvalidDepth => print("Usage: oak [--depth N] [path]\n", .{}),
             error.MissingDepth => print("Error: --depth flag requires a value\n", .{}),
+            error.Help => print("\n", .{}),
         }
         return;
     };
