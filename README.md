@@ -1,4 +1,4 @@
-# oak
+# Bark
 
 A modern and beautiful `tree` command written in Zig 0.16. 
 
@@ -31,14 +31,23 @@ A modern and beautiful `tree` command written in Zig 0.16.
 
 ## Installation
 
+
+### Homebrew (macOS & Linux)
+
+```sh
+brew tap ScopeSV/tap https://codeberg.org/ScopeSV/homebrew-tap.git
+brew install bark
+
+```
+
 ### Download binary
 
 Grab the latest binary for your platform from the [Releases](../../releases) page.
 
 ```sh
 # Example for Linux x86_64
-chmod +x oak-x86_64-linux
-mv oak-x86_64-linux ~/.local/bin/oak
+chmod +x bark-x86_64-linux
+mv bark-x86_64-linux ~/.local/bin/bark
 ```
 
 ### Build from source
@@ -46,16 +55,16 @@ mv oak-x86_64-linux ~/.local/bin/oak
 Requires [Zig 0.16](https://ziglang.org/download/).
 
 ```sh
-git clone https://codeberg.org/ScopeSV/oak.git
-cd oak
+git clone https://codeberg.org/ScopeSV/bark.git
+cd bark
 zig build -Doptimize=ReleaseSafe
-cp zig-out/bin/oak ~/.local/bin/
+cp zig-out/bin/bark ~/.local/bin/
 ```
 
 ## Usage
 
 ```
-oak [options] [path]
+bark [options] [path]
 ```
 
 ### Options
@@ -74,19 +83,19 @@ oak [options] [path]
 
 ```sh
 # Current directory
-oak
+bark
 
 # Specific path
-oak ~/projects
+bark ~/projects
 
 # Show file sizes
-oak --size
+bark --size
 
 # Limit depth and show hidden files
-oak --depth 3 --all
+bark --depth 3 --all
 
 # Minimal output
-oak --no-color --no-icon --no-git
+bark --no-color --no-icon --no-git
 ```
 
 ## Requirements
