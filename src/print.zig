@@ -18,6 +18,7 @@ pub const Opts = struct {
     noIcon: bool = false,
     noGit: bool = false,
     showAll: bool = false,
+    gitIgnored: bool = false,
 };
 
 const Summary = struct {
@@ -102,6 +103,10 @@ pub const Printer = struct {
         return try git.statusLabel(self.alloc, self.gitStatusMap.get(fullPath), self.opts.noColor);
     }
 
+    fn shouldSkipLine(self: Printer, gitStatus: ?[]const u8) bool {
+        return (!self.opts.gitIgnored and !self.opts.showAll and gitStatus != null and std.mem.eql(u8, gitStatus.?, "!!"));
+    }
+
     fn printTree(self: Printer, dir: Dir, prefix: []const u8, depth: usize, dirPath: []const u8) !void {
         if (depth >= self.opts.maxDepth) return;
 
@@ -116,11 +121,15 @@ pub const Printer = struct {
         std.mem.sort(Dir.Entry, entries.items, {}, display.compareEntries);
 
         for (entries.items, 0..) |entry, i| {
+            const fullPath = try self.getFullPath(dirPath, entry);
+            const rawGitStatus = self.gitStatusMap.get(fullPath);
+
+            if (self.shouldSkipLine(rawGitStatus orelse "")) continue;
+
+            const gitStatus = try self.getLineGitStatus(fullPath);
             const isLast = self.checkIsLast(entries, i);
             const connector = self.getLineConnector(isLast);
             const icon = try self.getLineIcon(entry);
-            const fullPath = try self.getFullPath(dirPath, entry);
-            const gitStatus = try self.getLineGitStatus(fullPath);
             const coloredName = try self.getLineColor(entry);
 
             var size: []const u8 = "";

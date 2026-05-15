@@ -25,7 +25,7 @@ pub fn statusLabel(alloc: Allocator, status: ?[]const u8, noColor: bool) ![]cons
 
 pub fn getStatus(alloc: Allocator, io: Io, path: []const u8) !std.StringHashMap([]const u8) {
     const result = std.process.run(alloc, io, .{
-        .argv = &.{ "git", "status", "--porcelain" },
+        .argv = &.{ "git", "status", "--porcelain", "--ignored" },
         .cwd = .{ .path = path },
     }) catch return std.StringHashMap([]const u8).init(alloc);
 
@@ -40,7 +40,10 @@ pub fn getStatus(alloc: Allocator, io: Io, path: []const u8) !std.StringHashMap(
     while (lines.next()) |line| {
         if (line.len < 4) continue;
         const status = line[0..2];
-        const file = line[3..];
+        var file = line[3..];
+        if (file.len > 0 and file[file.len - 1] == '/') {
+            file = file[0 .. file.len - 1];
+        }
         try map.put(file, status);
     }
 
