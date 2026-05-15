@@ -1,23 +1,24 @@
 const std = @import("std");
+const hue = @import("hue");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-pub fn statusLabel(status: ?[]const u8, noColor: bool) []const u8 {
+pub fn statusLabel(alloc: Allocator, status: ?[]const u8, noColor: bool) ![]const u8 {
     const s = status orelse return "";
     if (std.mem.eql(u8, s, " M")) {
-        return if (noColor) " [M]" else " \x1b[33m[M]\x1b[0m";
-    }
-    if (std.mem.eql(u8, s, "??")) {
-        return if (noColor) " [?]" else " \x1b[31m[?]\x1b[0m";
-    }
-    if (std.mem.eql(u8, s, "A ")) {
-        return if (noColor) " [A]" else " \x1b[32m[A]\x1b[0m";
-    }
-    if (std.mem.eql(u8, s, " D")) {
-        return if (noColor) " [D]" else " \x1b[31m[D]\x1b[0m";
+        return if (noColor) " [M]" else hue.alloc.paint(alloc, .amber, " [M]");
     }
     if (std.mem.eql(u8, s, "MM")) {
-        return if (noColor) " [MM]" else " \x1b[33m[MM]\x1b[0m";
+        return if (noColor) " [MM]" else hue.alloc.paint(alloc, .amber, " [MM]");
+    }
+    if (std.mem.eql(u8, s, "??")) {
+        return if (noColor) " [?]" else hue.alloc.paint(alloc, .red200, " [?]");
+    }
+    if (std.mem.eql(u8, s, " D")) {
+        return if (noColor) " [D]" else hue.alloc.paint(alloc, .red, " [D]");
+    }
+    if (std.mem.eql(u8, s, "A ")) {
+        return if (noColor) " [A]" else hue.alloc.paint(alloc, .green, " [A]");
     }
     return "";
 }

@@ -1,4 +1,6 @@
 const std = @import("std");
+const hue = @import("hue");
+
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const Writer = std.Io.Writer;
@@ -61,21 +63,25 @@ pub const Printer = struct {
         }
     }
 
-    fn getLineColor(self: Printer, entry: Dir.Entry) display.Color {
-        if (self.opts.noColor) {
-            return .reset;
-        } else if (entry.kind == .directory) {
-            return .blue;
-        } else {
-            return .green;
-        }
+    fn getLineColor(self: Printer, entry: Dir.Entry) ![]const u8 {
+        if (self.opts.noColor)
+            return entry.name
+        else if (entry.kind == .directory)
+            return try hue.alloc.paint(self.alloc, .blue400, entry.name)
+        else
+            return try hue.alloc.paint(self.alloc, .green300, entry.name);
     }
 
-    fn getLineIcon(self: Printer, entry: Dir.Entry) []const u8 {
+    fn getLineIcon(self: Printer, entry: Dir.Entry) ![]const u8 {
         if (self.opts.noIcon) {
             return "";
+        }
+
+        const icon = icons.getIcon(entry);
+        if (entry.kind == .directory) {
+            return try hue.alloc.paint(self.alloc, .blue, icon);
         } else {
-            return icons.getIcon(entry);
+            return try hue.alloc.paint(self.alloc, .green400, icon);
         }
     }
 
@@ -91,9 +97,9 @@ pub const Printer = struct {
         return i == entries.items.len - 1;
     }
 
-    fn getLineGitStatus(self: Printer, fullPath: []const u8) []const u8 {
+    fn getLineGitStatus(self: Printer, fullPath: []const u8) ![]const u8 {
         if (self.opts.noGit) return "";
-        return git.statusLabel(self.gitStatusMap.get(fullPath), self.opts.noColor);
+        return try git.statusLabel(self.alloc, self.gitStatusMap.get(fullPath), self.opts.noColor);
     }
 
     fn printTree(self: Printer, dir: Dir, prefix: []const u8, depth: usize, dirPath: []const u8) !void {
@@ -112,10 +118,10 @@ pub const Printer = struct {
         for (entries.items, 0..) |entry, i| {
             const isLast = self.checkIsLast(entries, i);
             const connector = self.getLineConnector(isLast);
-            const color = self.getLineColor(entry);
-            const icon = self.getLineIcon(entry);
+            const icon = try self.getLineIcon(entry);
             const fullPath = try self.getFullPath(dirPath, entry);
-            const gitStatus = self.getLineGitStatus(fullPath);
+            const gitStatus = try self.getLineGitStatus(fullPath);
+            const coloredName = try self.getLineColor(entry);
 
             var size: []const u8 = "";
 
@@ -131,9 +137,8 @@ pub const Printer = struct {
                 self.writer,
                 prefix,
                 connector.str(),
-                color.str(),
                 icon,
-                entry.name,
+                coloredName,
                 size,
                 gitStatus,
             );
