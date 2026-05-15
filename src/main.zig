@@ -23,6 +23,7 @@ fn printHelp() void {
         \\ --no-color     Disable colors
         \\ --no-icon      Disable icons
         \\ --no-git       Disable git status
+        \\ --gitignored   Show gitignored files
         \\ -- -h, --help  Show this help
         \\
     , .{});
@@ -54,6 +55,8 @@ pub fn parseArgs(args: []const []const u8) !printer.Opts {
             opts.noGit = true;
         } else if (argMatch(args[i], "--all", "-a")) {
             opts.showAll = true;
+        } else if (argMatch(args[i], "--gitignored", "-gi")) {
+            opts.gitIgnored = true;
         } else if (argMatch(args[i], "--help", "-h")) {
             printHelp();
             return error.Help;

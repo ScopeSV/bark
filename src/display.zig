@@ -21,20 +21,6 @@ pub const Connector = enum {
     }
 };
 
-pub const Color = enum {
-    blue,
-    green,
-    reset,
-
-    pub fn str(self: Color) []const u8 {
-        return switch (self) {
-            .blue => "\x1b[34m",
-            .green => "\x1b[32m",
-            .reset => "\x1b[0m",
-        };
-    }
-};
-
 pub fn compareEntries(_: void, a: Dir.Entry, b: Dir.Entry) bool {
     const aIsDir = a.kind == .directory;
     const bIsDir = b.kind == .directory;
@@ -60,23 +46,20 @@ pub fn printEntry(
     writer: *Writer,
     prefix: []const u8,
     connector: []const u8,
-    color: []const u8,
     icon: []const u8,
     name: []const u8,
     size: []const u8,
     gitStatus: []const u8,
 ) !void {
     try writer.print(
-        "{s}{s}{s}{s}{s}{s}{s}{s}\n",
+        "{s}{s}{s}{s}{s}{s}\n",
         .{
             prefix,
             connector,
-            color,
             icon,
             name,
             size,
             gitStatus,
-            Color.reset.str(),
         },
     );
 }
