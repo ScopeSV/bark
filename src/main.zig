@@ -35,6 +35,7 @@ fn runBark(ctx: pluck.Context) !void {
         .showAll = ctx.argBool("all"),
         .gitIgnored = ctx.argBool("gitignored"),
         .onlyDirs = ctx.argBool("only-dirs"),
+        .onlyFiles = ctx.argBool("only-files"),
     };
     const p = try Printer.init(ctx.alloc, ctx.io, stdout, opts);
     try p.execute(dir);
@@ -96,6 +97,12 @@ pub fn main(init: std.process.Init) !void {
             .{
                 .desc = "Only show directories, hide files",
                 .long = "--only-dirs",
+                .short = "",
+                .type = .Bool,
+            },
+            .{
+                .desc = "Only show files, hide directories. Will only list files in the specified directory",
+                .long = "--only-files",
                 .short = "",
                 .type = .Bool,
             },
