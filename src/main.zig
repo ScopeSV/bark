@@ -13,23 +13,6 @@ const Writer = std.Io.Writer;
 
 const bark = @import("bark");
 
-fn printHelp() void {
-    print(
-        \\Usage: bark [options] [path] / [path] [options]
-        \\
-        \\Options:
-        \\ --depth N      Max directory depth (default: 1000)
-        \\ --size         Show all file sizes
-        \\ --all          Show hidden files
-        \\ --no-color     Disable colors
-        \\ --no-icon      Disable icons
-        \\ --no-git       Disable git status
-        \\ --gitignored   Show gitignored files
-        \\ -- -h, --help  Show this help
-        \\
-    , .{});
-}
-
 fn runBark(ctx: pluck.Context) !void {
     var buf: [4096]u8 = undefined;
     var fileWriter = std.Io.File.stdout().writer(ctx.io, &buf);
@@ -51,6 +34,7 @@ fn runBark(ctx: pluck.Context) !void {
         .noGit = ctx.argBool("no-git"),
         .showAll = ctx.argBool("all"),
         .gitIgnored = ctx.argBool("gitignored"),
+        .onlyDirs = ctx.argBool("only-dirs"),
     };
     const p = try Printer.init(ctx.alloc, ctx.io, stdout, opts);
     try p.execute(dir);
@@ -65,42 +49,57 @@ pub fn main(init: std.process.Init) !void {
         .name = "Bark",
         .desc = "",
         .userArgs = argsInp,
-        .flags = &.{ .{
-            .desc = "Set max directory depth (default: 1000)",
-            .long = "--depth",
-            .short = "",
-            .type = .Int,
-        }, .{
-            .desc = "Disables colors",
-            .long = "--no-color",
-            .short = "",
-            .type = .Bool,
-        }, .{
-            .desc = "Disables icons",
-            .long = "--no-icon",
-            .short = "",
-            .type = .Bool,
-        }, .{
-            .desc = "Show file sizes",
-            .long = "--size",
-            .short = "-s",
-            .type = .Bool,
-        }, .{
-            .desc = "Disables git status",
-            .long = "--no-git",
-            .short = "",
-            .type = .Bool,
-        }, .{
-            .desc = "Show all files",
-            .long = "--all",
-            .short = "-a",
-            .type = .Bool,
-        }, .{
-            .desc = "Show gitignored files",
-            .long = "--gitignored",
-            .short = "",
-            .type = .Bool,
-        } },
+        .flags = &.{
+            .{
+                .desc = "Set max directory depth (default: 1000)",
+                .long = "--depth",
+                .short = "",
+                .type = .Int,
+            },
+            .{
+                .desc = "Disables colors",
+                .long = "--no-color",
+                .short = "",
+                .type = .Bool,
+            },
+            .{
+                .desc = "Disables icons",
+                .long = "--no-icon",
+                .short = "",
+                .type = .Bool,
+            },
+            .{
+                .desc = "Show file sizes",
+                .long = "--size",
+                .short = "-s",
+                .type = .Bool,
+            },
+            .{
+                .desc = "Disables git status",
+                .long = "--no-git",
+                .short = "",
+                .type = .Bool,
+            },
+            .{
+                .desc = "Show all files",
+                .long = "--all",
+                .short = "-a",
+                .type = .Bool,
+            },
+            .{
+                .desc = "Show gitignored files",
+                .long = "--gitignored",
+                .short = "",
+                .type = .Bool,
+            },
+
+            .{
+                .desc = "Only show directories, hide files",
+                .long = "--only-dirs",
+                .short = "",
+                .type = .Bool,
+            },
+        },
         .positionals = &.{.{
             .desc = "Path to list (default: current directory)",
             .name = "path",

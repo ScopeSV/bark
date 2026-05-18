@@ -19,6 +19,7 @@ pub const Opts = struct {
     noGit: bool = false,
     showAll: bool = false,
     gitIgnored: bool = false,
+    onlyDirs: bool = false,
 };
 
 const Summary = struct {
@@ -129,6 +130,7 @@ pub const Printer = struct {
         std.mem.sort(Dir.Entry, entries.items, {}, display.compareEntries);
 
         for (entries.items, 0..) |entry, i| {
+            if (self.opts.onlyDirs and entry.kind != .directory) continue;
             const fullPath = try self.getFullPath(dirPath, entry);
             const rawGitStatus = self.gitStatusMap.get(fullPath);
 
