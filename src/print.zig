@@ -80,9 +80,17 @@ pub const Printer = struct {
 
         const icon = icons.getIcon(entry);
         if (entry.kind == .directory) {
-            return try hue.alloc.paint(self.alloc, .blue, icon);
+            if (self.opts.noColor) {
+                return icon;
+            } else {
+                return try hue.alloc.paint(self.alloc, .blue, icon);
+            }
         } else {
-            return try hue.alloc.paint(self.alloc, .green400, icon);
+            if (self.opts.noColor) {
+                return icon;
+            } else {
+                return try hue.alloc.paint(self.alloc, .green400, icon);
+            }
         }
     }
 
