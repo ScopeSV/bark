@@ -1,6 +1,7 @@
 const std = @import("std");
+const pluck = @import("pluck");
 const icons = @import("icons.zig");
-const display = @import("display.zig");
+
 const printer = @import("print.zig");
 const Printer = printer.Printer;
 
@@ -28,97 +29,91 @@ fn printHelp() void {
         \\
     , .{});
 }
-fn argMatch(arg: []const u8, long: []const u8, short: []const u8) bool {
-    return std.mem.eql(u8, arg, long) or std.mem.eql(u8, arg, short);
-}
 
-pub fn parseArgs(args: []const []const u8) !printer.Opts {
-    var opts: printer.Opts = .{};
+fn runBark(ctx: pluck.Context) !void {
+    var buf: [4096]u8 = undefined;
+    var fileWriter = std.Io.File.stdout().writer(ctx.io, &buf);
+    var stdout = &fileWriter.interface;
 
-    var i: usize = 1;
-    while (i < args.len) : (i += 1) {
-        if (std.mem.eql(u8, args[i], "--depth")) {
-            i += 1;
-            if (i >= args.len) {
-                return error.MissingDepth;
-            }
-            opts.maxDepth = std.fmt.parseInt(usize, args[i], 10) catch {
-                return error.InvalidDepth;
-            };
-        } else if (argMatch(args[i], "--no-color", "")) {
-            opts.noColor = true;
-        } else if (argMatch(args[i], "--no-icon", "")) {
-            opts.noIcon = true;
-        } else if (argMatch(args[i], "--size", "-s")) {
-            opts.size = true;
-        } else if (argMatch(args[i], "--no-git", "")) {
-            opts.noGit = true;
-        } else if (argMatch(args[i], "--all", "-a")) {
-            opts.showAll = true;
-        } else if (argMatch(args[i], "--gitignored", "-gi")) {
-            opts.gitIgnored = true;
-        } else if (argMatch(args[i], "--help", "-h")) {
-            printHelp();
-            return error.Help;
-        } else {
-            opts.path = args[i];
-        }
-    }
+    const path = if (ctx.argStr("path").len > 0) ctx.argStr("path") else ".";
 
-    return opts;
-}
+    const dir = Dir.cwd().openDir(ctx.io, path, .{ .iterate = true }) catch {
+        std.debug.print("Error: '{s}' is not a valid directory\n", .{path});
+        return;
+    };
 
-test "parseArgs defaults" {
-    const args = try parseArgs(&.{"bark"});
-    try std.testing.expectEqualStrings(".", args.path);
-    try std.testing.expect(args.maxDepth == 1000);
-}
-
-test "parseArgs with path" {
-    const args = try parseArgs(&.{ "bark", "/bin" });
-    try std.testing.expectEqualStrings("/bin", args.path);
-}
-
-test "parseArgs with depth" {
-    const args = try parseArgs(&.{ "bark", "--depth", "5" });
-    try std.testing.expect(args.maxDepth == 5);
-}
-
-test "parseArgs depth without value" {
-    const result = parseArgs(&.{ "bark", "--depth" });
-    try std.testing.expectError(error.MissingDepth, result);
-}
-
-test "parseArgs depth with invalid value" {
-    const result = parseArgs(&.{ "bark", "--depth", "foo" });
-    try std.testing.expectError(error.InvalidDepth, result);
+    const opts = printer.Opts{
+        .path = path,
+        .maxDepth = if (ctx.argInt("depth") > 0) ctx.argInt("depth") else 1000,
+        .noColor = ctx.argBool("no-color"),
+        .noIcon = ctx.argBool("no-icon"),
+        .size = ctx.argBool("size"),
+        .noGit = ctx.argBool("no-git"),
+        .showAll = ctx.argBool("all"),
+        .gitIgnored = ctx.argBool("gitignored"),
+    };
+    const p = try Printer.init(ctx.alloc, ctx.io, stdout, opts);
+    try p.execute(dir);
+    try stdout.flush();
 }
 
 pub fn main(init: std.process.Init) !void {
     const alloc: std.mem.Allocator = init.arena.allocator();
-
     const argsInp = try init.minimal.args.toSlice(alloc);
-    const args = parseArgs(argsInp) catch |err| {
+
+    const config = pluck.Config{
+        .name = "Bark",
+        .desc = "",
+        .userArgs = argsInp,
+        .flags = &.{ .{
+            .desc = "Set max directory depth (default: 1000)",
+            .long = "--depth",
+            .short = "",
+            .type = .Int,
+        }, .{
+            .desc = "Disables colors",
+            .long = "--no-color",
+            .short = "",
+            .type = .Bool,
+        }, .{
+            .desc = "Disables icons",
+            .long = "--no-icon",
+            .short = "",
+            .type = .Bool,
+        }, .{
+            .desc = "Show file sizes",
+            .long = "--size",
+            .short = "-s",
+            .type = .Bool,
+        }, .{
+            .desc = "Disables git status",
+            .long = "--no-git",
+            .short = "",
+            .type = .Bool,
+        }, .{
+            .desc = "Show all files",
+            .long = "--all",
+            .short = "-a",
+            .type = .Bool,
+        }, .{
+            .desc = "Show gitignored files",
+            .long = "--gitignored",
+            .short = "",
+            .type = .Bool,
+        } },
+        .positionals = &.{.{
+            .desc = "Path to list (default: current directory)",
+            .name = "path",
+        }},
+        .run = &runBark,
+    };
+
+    pluck.run(alloc, init.io, config) catch |err| {
         switch (err) {
-            error.InvalidDepth => print("Usage: bark [--depth N] [path]\n", .{}),
-            error.MissingDepth => print("Error: --depth flag requires a value\n", .{}),
-            error.Help => print("\n", .{}),
+            error.MissingValue => print("Error: Flag requires a value\n", .{}),
+            error.UnknownArg => print("Error: Unknown argument\n", .{}),
+            else => print("Error: {}\n", .{err}),
         }
         return;
     };
-
-    var buf: [4096]u8 = undefined;
-    var fileWriter = std.Io.File.stdout().writer(init.io, &buf);
-
-    const dir = Dir.cwd().openDir(init.io, args.path, .{ .iterate = true }) catch {
-        std.debug.print("Error: '{s}' is not a valid directory\n", .{args.path});
-        return;
-    };
-
-    var stdout = &fileWriter.interface;
-
-    const p = try Printer.init(alloc, init.io, stdout, args);
-    try p.execute(dir);
-
-    try stdout.flush();
 }
