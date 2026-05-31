@@ -20,16 +20,20 @@ pub fn statusLabel(alloc: Allocator, status: ?[]const u8, noColor: bool) ![]cons
     if (std.mem.eql(u8, s, "A ")) {
         return if (noColor) " [A]" else hue.alloc.paint(alloc, .green, " [A]");
     }
+    if (s.len >= 1 and s[0] == 'R') {
+        return if (noColor) " [R]" else hue.alloc.paint(alloc, .blue, " [R]");
+    }
     return "";
 }
 
-pub fn getStatus(alloc: Allocator, io: Io, path: []const u8) !std.StringHashMap([]const u8) {
+pub fn getStatus(alloc: Allocator, io: Io, path: []const u8, noGitFlag: bool) !std.StringHashMap([]const u8) {
+    var map = std.StringHashMap([]const u8).init(alloc);
+    if (noGitFlag) return map;
+
     const result = std.process.run(alloc, io, .{
         .argv = &.{ "git", "status", "--porcelain", "--ignored" },
         .cwd = .{ .path = path },
     }) catch return std.StringHashMap([]const u8).init(alloc);
-
-    var map = std.StringHashMap([]const u8).init(alloc);
 
     switch (result.term) {
         .exited => |code| if (code != 0) return map,
@@ -39,8 +43,14 @@ pub fn getStatus(alloc: Allocator, io: Io, path: []const u8) !std.StringHashMap(
     var lines = std.mem.splitScalar(u8, result.stdout, '\n');
     while (lines.next()) |line| {
         if (line.len < 4) continue;
+
         const status = line[0..2];
         var file = line[3..];
+
+        if (std.mem.indexOf(u8, file, " -> ")) |arrow| {
+            file = file[arrow + 4 ..];
+        }
+
         if (file.len > 0 and file[file.len - 1] == '/') {
             file = file[0 .. file.len - 1];
         }
