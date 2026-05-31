@@ -32,7 +32,7 @@ fn formatSize(alloc: Allocator, size: u64) ![]const u8 {
     if (size < 1024) return std.fmt.allocPrint(alloc, " {d}B", .{size});
     if (size < 1024 * 1024) return std.fmt.allocPrint(alloc, " {d:.1}K", .{@as(f64, @floatFromInt(size)) / 1024.0});
     if (size < 1024 * 1024 * 1024) return std.fmt.allocPrint(alloc, " {d:.1}M", .{@as(f64, @floatFromInt(size)) / (1024.0 * 1024.0)});
-    return std.fmt.allocPrint(alloc, "{d:.1}G", .{@as(f64, @floatFromInt(size)) / (1024.0 * 1024.0 * 1024.0)});
+    return std.fmt.allocPrint(alloc, " {d:.1}G", .{@as(f64, @floatFromInt(size)) / (1024.0 * 1024.0 * 1024.0)});
 }
 
 pub const Printer = struct {
@@ -46,7 +46,7 @@ pub const Printer = struct {
     pub fn init(a: Allocator, io: Io, writer: *Writer, opts: Opts) !Printer {
         const summary = try a.create(Summary);
         summary.* = Summary{};
-        const gitStatusMap = try git.getStatus(a, io, opts.path);
+        const gitStatusMap = try git.getStatus(a, io, opts.path, opts.noGit);
 
         return .{
             .alloc = a,
@@ -176,7 +176,9 @@ pub const Printer = struct {
     pub fn execute(self: Printer, dir: Dir) !void {
         try self.writer.print("{s}\n", .{self.opts.path});
         try self.printTree(dir, "", 0, "");
+        const directoryLabel = if (self.summary.dirs != 1) "directory" else "directories";
+        const fileLabel = if (self.summary.files != 1) "file" else "files";
 
-        try self.writer.print("\n{d} directories, {d} files\n", .{ self.summary.dirs, self.summary.files });
+        try self.writer.print("\n{d} {s}, {d} {s}\n", .{ self.summary.dirs, directoryLabel, self.summary.files, fileLabel });
     }
 };
