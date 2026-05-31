@@ -37,8 +37,8 @@
             .hash = "hue-0.0.0-v967mhHIAABE3ArGYLVxiMYtvg047Wz_bSbK6K-u7Zzx",
         },
         .pluck = .{
-            .url = "https://codeberg.org/ScopeSV/pluck/archive/v0.1.0.tar.gz",
-            .hash = "pluck-0.0.0-IWHvzZZ5AAAh8A6TplKviz1dSRwHDWRYCpEmnHL3E-8Z",
+            .url = "https://codeberg.org/ScopeSV/pluck/archive/v0.1.1.tar.gz",
+            .hash = "pluck-0.1.1-IWHvzVBuAABk-_AJznSJcLHOtQa7yWj5ZiHLxJr21N-z",
         },
     },
     .paths = .{
