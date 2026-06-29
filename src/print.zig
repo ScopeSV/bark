@@ -59,11 +59,11 @@ pub const Printer = struct {
         };
     }
 
-    fn getFullPath(self: Printer, dirPath: []const u8, entry: Dir.Entry) ![]const u8 {
-        if (dirPath.len == 0) {
+    fn getFullPath(self: Printer, dir_path: []const u8, entry: Dir.Entry) ![]const u8 {
+        if (dir_path.len == 0) {
             return entry.name;
         } else {
-            return try std.fmt.allocPrint(self.alloc, "{s}/{s}", .{ dirPath, entry.name });
+            return try std.fmt.allocPrint(self.alloc, "{s}/{s}", .{ dir_path, entry.name });
         }
     }
 
@@ -109,20 +109,20 @@ pub const Printer = struct {
         return i == entries.items.len - 1;
     }
 
-    fn getLineGitStatus(self: Printer, fullPath: []const u8) ![]const u8 {
+    fn getLineGitStatus(self: Printer, full_path: []const u8) ![]const u8 {
         if (self.opts.no_git) return "";
-        return try git.statusLabel(self.alloc, self.git_status_map.get(fullPath), self.opts.no_color);
+        return try git.statusLabel(self.alloc, self.git_status_map.get(full_path), self.opts.no_color);
     }
 
-    fn shouldSkipLine(self: Printer, gitStatus: ?[]const u8) bool {
-        return (!self.opts.git_ignored and !self.opts.show_all and gitStatus != null and std.mem.eql(u8, gitStatus.?, "!!"));
+    fn shouldSkipLine(self: Printer, git_status: ?[]const u8) bool {
+        return (!self.opts.git_ignored and !self.opts.show_all and git_status != null and std.mem.eql(u8, git_status.?, "!!"));
     }
 
-    fn shouldIncludeEntry(self: Printer, entry: Dir.Entry, gitStatus: ?[]const u8) bool {
+    fn shouldIncludeEntry(self: Printer, entry: Dir.Entry, git_status: ?[]const u8) bool {
         if (!self.opts.show_all and entry.name[0] == '.') return false;
         if (self.opts.only_dirs and entry.kind != .directory) return false;
         if (self.opts.only_files and entry.kind != .file) return false;
-        if (self.shouldSkipLine(gitStatus orelse "")) return false;
+        if (self.shouldSkipLine(git_status orelse "")) return false;
 
         return true;
     }
@@ -163,7 +163,7 @@ pub const Printer = struct {
         return false;
     }
 
-    fn printTree(self: Printer, dir: Dir, prefix: []const u8, depth: usize, dirPath: []const u8) !void {
+    fn printTree(self: Printer, dir: Dir, prefix: []const u8, depth: usize, dir_path: []const u8) !void {
         if (depth >= self.opts.max_depth) return;
 
         var entries: std.ArrayList(Dir.Entry) = .empty;
@@ -178,7 +178,7 @@ pub const Printer = struct {
 
         var visible_entries: std.ArrayList(Dir.Entry) = .empty;
         for (entries.items) |entry| {
-            const full_path = try self.getFullPath(dirPath, entry);
+            const full_path = try self.getFullPath(dir_path, entry);
             const raw_git_status = self.git_status_map.get(full_path);
             if (!self.shouldIncludeEntry(entry, raw_git_status)) continue;
 
@@ -197,7 +197,7 @@ pub const Printer = struct {
         }
 
         for (visible_entries.items, 0..) |entry, i| {
-            const full_path = try self.getFullPath(dirPath, entry);
+            const full_path = try self.getFullPath(dir_path, entry);
             const git_status = try self.getLineGitStatus(full_path);
             const is_last = self.checkIsLast(visible_entries, i);
             const connector = self.getLineConnector(is_last);

@@ -82,8 +82,8 @@ pub fn build(b: *std.Build) void {
             },
         }),
     });
-    const checkStep = b.step("check", "Check for compile errors");
-    checkStep.dependOn(&exe.step);
+    const check_step = b.step("check", "Check for compile errors");
+    check_step.dependOn(&exe.step);
 
     // This declares intent for the executable to be installed into the
     // install prefix when running `zig build` (i.e. when executing the default
