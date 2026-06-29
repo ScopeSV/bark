@@ -3,32 +3,32 @@ const hue = @import("hue");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-pub fn statusLabel(alloc: Allocator, status: ?[]const u8, noColor: bool) ![]const u8 {
+pub fn statusLabel(alloc: Allocator, status: ?[]const u8, no_color: bool) ![]const u8 {
     const s = status orelse return "";
     if (std.mem.eql(u8, s, " M")) {
-        return if (noColor) " [M]" else hue.alloc.paint(alloc, .amber, " [M]");
+        return if (no_color) " [M]" else hue.alloc.paint(alloc, .amber, " [M]");
     }
     if (std.mem.eql(u8, s, "MM")) {
-        return if (noColor) " [MM]" else hue.alloc.paint(alloc, .amber, " [MM]");
+        return if (no_color) " [MM]" else hue.alloc.paint(alloc, .amber, " [MM]");
     }
     if (std.mem.eql(u8, s, "??")) {
-        return if (noColor) " [?]" else hue.alloc.paint(alloc, .red200, " [?]");
+        return if (no_color) " [?]" else hue.alloc.paint(alloc, .red200, " [?]");
     }
     if (std.mem.eql(u8, s, " D")) {
-        return if (noColor) " [D]" else hue.alloc.paint(alloc, .red, " [D]");
+        return if (no_color) " [D]" else hue.alloc.paint(alloc, .red, " [D]");
     }
     if (std.mem.eql(u8, s, "A ")) {
-        return if (noColor) " [A]" else hue.alloc.paint(alloc, .green, " [A]");
+        return if (no_color) " [A]" else hue.alloc.paint(alloc, .green, " [A]");
     }
     if (s.len >= 1 and s[0] == 'R') {
-        return if (noColor) " [R]" else hue.alloc.paint(alloc, .blue, " [R]");
+        return if (no_color) " [R]" else hue.alloc.paint(alloc, .blue, " [R]");
     }
     return "";
 }
 
-pub fn getStatus(alloc: Allocator, io: Io, path: []const u8, noGitFlag: bool) !std.StringHashMap([]const u8) {
+pub fn getStatus(alloc: Allocator, io: Io, path: []const u8, no_git_flag: bool) !std.StringHashMap([]const u8) {
     var map = std.StringHashMap([]const u8).init(alloc);
-    if (noGitFlag) return map;
+    if (no_git_flag) return map;
 
     const result = std.process.run(alloc, io, .{
         .argv = &.{ "git", "status", "--porcelain", "--ignored" },
