@@ -12,15 +12,16 @@ const icons = @import("icons.zig");
 
 pub const Opts = struct {
     path: []const u8 = ".",
-    maxDepth: usize = 1000,
+    max_depth: usize = 1000,
     size: bool = false,
-    noColor: bool = false,
-    noIcon: bool = false,
-    noGit: bool = false,
-    showAll: bool = false,
-    gitIgnored: bool = false,
-    onlyDirs: bool = false,
-    onlyFiles: bool = false,
+    no_color: bool = false,
+    no_icon: bool = false,
+    no_git: bool = false,
+    show_all: bool = false,
+    git_ignored: bool = false,
+    only_dirs: bool = false,
+    only_files: bool = false,
+    pattern: []const u8 = "",
 };
 
 const Summary = struct {
@@ -40,34 +41,34 @@ pub const Printer = struct {
     io: Io,
     writer: *Writer,
     summary: *Summary,
-    gitStatusMap: std.StringHashMap([]const u8),
+    git_status_map: std.StringHashMap([]const u8),
     opts: Opts,
 
     pub fn init(a: Allocator, io: Io, writer: *Writer, opts: Opts) !Printer {
         const summary = try a.create(Summary);
         summary.* = Summary{};
-        const gitStatusMap = try git.getStatus(a, io, opts.path, opts.noGit);
+        const git_status_map = try git.getStatus(a, io, opts.path, opts.no_git);
 
         return .{
             .alloc = a,
             .io = io,
             .writer = writer,
-            .gitStatusMap = gitStatusMap,
+            .git_status_map = git_status_map,
             .summary = summary,
             .opts = opts,
         };
     }
 
-    fn getFullPath(self: Printer, dirPath: []const u8, entry: Dir.Entry) ![]const u8 {
-        if (dirPath.len == 0) {
+    fn getFullPath(self: Printer, dir_path: []const u8, entry: Dir.Entry) ![]const u8 {
+        if (dir_path.len == 0) {
             return entry.name;
         } else {
-            return try std.fmt.allocPrint(self.alloc, "{s}/{s}", .{ dirPath, entry.name });
+            return try std.fmt.allocPrint(self.alloc, "{s}/{s}", .{ dir_path, entry.name });
         }
     }
 
     fn getLineColor(self: Printer, entry: Dir.Entry) ![]const u8 {
-        if (self.opts.noColor)
+        if (self.opts.no_color)
             return entry.name
         else if (entry.kind == .directory)
             return try hue.alloc.paint(self.alloc, .blue400, entry.name)
@@ -76,19 +77,19 @@ pub const Printer = struct {
     }
 
     fn getLineIcon(self: Printer, entry: Dir.Entry) ![]const u8 {
-        if (self.opts.noIcon) {
+        if (self.opts.no_icon) {
             return "";
         }
 
         const icon = icons.getIcon(entry);
         if (entry.kind == .directory) {
-            if (self.opts.noColor) {
+            if (self.opts.no_color) {
                 return icon;
             } else {
                 return try hue.alloc.paint(self.alloc, .blue, icon);
             }
         } else {
-            if (self.opts.noColor) {
+            if (self.opts.no_color) {
                 return icon;
             } else {
                 return try hue.alloc.paint(self.alloc, .green400, icon);
@@ -96,8 +97,8 @@ pub const Printer = struct {
         }
     }
 
-    fn getLineConnector(_: Printer, isLast: bool) display.Connector {
-        if (isLast) {
+    fn getLineConnector(_: Printer, is_last: bool) display.Connector {
+        if (is_last) {
             return .last;
         } else {
             return .middle;
@@ -108,41 +109,100 @@ pub const Printer = struct {
         return i == entries.items.len - 1;
     }
 
-    fn getLineGitStatus(self: Printer, fullPath: []const u8) ![]const u8 {
-        if (self.opts.noGit) return "";
-        return try git.statusLabel(self.alloc, self.gitStatusMap.get(fullPath), self.opts.noColor);
+    fn getLineGitStatus(self: Printer, full_path: []const u8) ![]const u8 {
+        if (self.opts.no_git) return "";
+        return try git.statusLabel(self.alloc, self.git_status_map.get(full_path), self.opts.no_color);
     }
 
-    fn shouldSkipLine(self: Printer, gitStatus: ?[]const u8) bool {
-        return (!self.opts.gitIgnored and !self.opts.showAll and gitStatus != null and std.mem.eql(u8, gitStatus.?, "!!"));
+    fn shouldSkipLine(self: Printer, git_status: ?[]const u8) bool {
+        return (!self.opts.git_ignored and !self.opts.show_all and git_status != null and std.mem.eql(u8, git_status.?, "!!"));
     }
 
-    fn printTree(self: Printer, dir: Dir, prefix: []const u8, depth: usize, dirPath: []const u8) !void {
-        if (depth >= self.opts.maxDepth) return;
+    fn shouldIncludeEntry(self: Printer, entry: Dir.Entry, git_status: ?[]const u8) bool {
+        if (!self.opts.show_all and entry.name[0] == '.') return false;
+        if (self.opts.only_dirs and entry.kind != .directory) return false;
+        if (self.opts.only_files and entry.kind != .file) return false;
+        if (self.shouldSkipLine(git_status orelse "")) return false;
+
+        return true;
+    }
+
+    fn matchPattern(pattern: []const u8, value: []const u8) bool {
+        if (pattern.len == 0) return value.len == 0;
+        if (pattern[0] == '*') {
+            return matchPattern(pattern[1..], value) or (value.len > 0 and matchPattern(pattern, value[1..]));
+        }
+
+        if (value.len == 0) return false;
+
+        return pattern[0] == value[0] and matchPattern(pattern[1..], value[1..]);
+    }
+
+    fn entryMatchesPattern(self: Printer, full_path: []const u8, entry: Dir.Entry) bool {
+        return matchPattern(self.opts.pattern, entry.name) or matchPattern(self.opts.pattern, full_path);
+    }
+
+    fn dirContainsPattern(self: Printer, dir: Dir, depth: usize, dir_path: []const u8) !bool {
+        if (depth >= self.opts.max_depth) return false;
+
+        var it = dir.iterate();
+
+        while (try it.next(self.io)) |entry| {
+            if (!self.opts.show_all and entry.name[0] == '.') continue;
+
+            const full_path = try self.getFullPath(dir_path, entry);
+            if (self.entryMatchesPattern(full_path, entry)) return true;
+            if (entry.kind == .directory) {
+                const sub_dir = dir.openDir(self.io, entry.name, .{ .iterate = true }) catch continue;
+
+                if (try self.dirContainsPattern(sub_dir, depth + 1, full_path)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    fn printTree(self: Printer, dir: Dir, prefix: []const u8, depth: usize, dir_path: []const u8) !void {
+        if (depth >= self.opts.max_depth) return;
 
         var entries: std.ArrayList(Dir.Entry) = .empty;
         var it = dir.iterate();
 
         while (try it.next(self.io)) |entry| {
-            if (!self.opts.showAll and entry.name[0] == '.') continue;
+            if (!self.opts.show_all and entry.name[0] == '.') continue;
             try entries.append(self.alloc, .{ .name = try self.alloc.dupe(u8, entry.name), .kind = entry.kind, .inode = entry.inode });
         }
 
         std.mem.sort(Dir.Entry, entries.items, {}, display.compareEntries);
 
-        for (entries.items, 0..) |entry, i| {
-            if (self.opts.onlyDirs and entry.kind != .directory) continue;
-            if (self.opts.onlyFiles and entry.kind != .file) continue;
-            const fullPath = try self.getFullPath(dirPath, entry);
-            const rawGitStatus = self.gitStatusMap.get(fullPath);
+        var visible_entries: std.ArrayList(Dir.Entry) = .empty;
+        for (entries.items) |entry| {
+            const full_path = try self.getFullPath(dir_path, entry);
+            const raw_git_status = self.git_status_map.get(full_path);
+            if (!self.shouldIncludeEntry(entry, raw_git_status)) continue;
 
-            if (self.shouldSkipLine(rawGitStatus orelse "")) continue;
+            if (self.opts.pattern.len > 0 and !self.entryMatchesPattern(full_path, entry)) {
+                if (entry.kind != .directory) continue;
 
-            const gitStatus = try self.getLineGitStatus(fullPath);
-            const isLast = self.checkIsLast(entries, i);
-            const connector = self.getLineConnector(isLast);
+                const sub_dir = dir.openDir(self.io, entry.name, .{ .iterate = true }) catch continue;
+                if (!try self.dirContainsPattern(
+                    sub_dir,
+                    depth + 1,
+                    full_path,
+                )) continue;
+            }
+
+            try visible_entries.append(self.alloc, entry);
+        }
+
+        for (visible_entries.items, 0..) |entry, i| {
+            const full_path = try self.getFullPath(dir_path, entry);
+            const git_status = try self.getLineGitStatus(full_path);
+            const is_last = self.checkIsLast(visible_entries, i);
+            const connector = self.getLineConnector(is_last);
             const icon = try self.getLineIcon(entry);
-            const coloredName = try self.getLineColor(entry);
+            const colored_name = try self.getLineColor(entry);
 
             var size: []const u8 = "";
 
@@ -159,16 +219,16 @@ pub const Printer = struct {
                 prefix,
                 connector.str(),
                 icon,
-                coloredName,
+                colored_name,
                 size,
-                gitStatus,
+                git_status,
             );
 
             if (entry.kind == .directory) {
                 self.summary.dirs += 1;
-                const subDir = dir.openDir(self.io, entry.name, .{ .iterate = true }) catch continue;
-                const childPrefix = try std.fmt.allocPrint(self.alloc, "{s}{s}", .{ prefix, connector.prefix() });
-                try self.printTree(subDir, childPrefix, depth + 1, fullPath);
+                const sub_dir = dir.openDir(self.io, entry.name, .{ .iterate = true }) catch continue;
+                const child_prefix = try std.fmt.allocPrint(self.alloc, "{s}{s}", .{ prefix, connector.prefix() });
+                try self.printTree(sub_dir, child_prefix, depth + 1, full_path);
             }
         }
     }
@@ -176,9 +236,26 @@ pub const Printer = struct {
     pub fn execute(self: Printer, dir: Dir) !void {
         try self.writer.print("{s}\n", .{self.opts.path});
         try self.printTree(dir, "", 0, "");
-        const directoryLabel = if (self.summary.dirs != 1) "directory" else "directories";
-        const fileLabel = if (self.summary.files != 1) "file" else "files";
+        const directory_label = if (self.summary.dirs != 1) "directory" else "directories";
+        const file_label = if (self.summary.files != 1) "file" else "files";
 
-        try self.writer.print("\n{d} {s}, {d} {s}\n", .{ self.summary.dirs, directoryLabel, self.summary.files, fileLabel });
+        try self.writer.print("\n{d} {s}, {d} {s}\n", .{ self.summary.dirs, directory_label, self.summary.files, file_label });
     }
 };
+
+test "pattern matching supports star wildcard" {
+    try std.testing.expect(Printer.matchPattern("*", "test"));
+    try std.testing.expect(Printer.matchPattern("t*", "test"));
+    try std.testing.expect(Printer.matchPattern("*t", "test"));
+    try std.testing.expect(Printer.matchPattern("te*t", "test"));
+    try std.testing.expect(!Printer.matchPattern("te*t", "tes"));
+    try std.testing.expect(Printer.matchPattern("*.zig", "build.zig"));
+    try std.testing.expect(Printer.matchPattern("*bu*", "build.zig"));
+    try std.testing.expect(Printer.matchPattern("bu*", "build.zig"));
+    try std.testing.expect(Printer.matchPattern("build.*", "build.zig"));
+    try std.testing.expect(!Printer.matchPattern("*zig", "build.ziggad"));
+
+    try std.testing.expect(!Printer.matchPattern("*bu", "build.zig"));
+    try std.testing.expect(!Printer.matchPattern("*.zon", "build.zig"));
+    try std.testing.expect(!Printer.matchPattern("te*t", "mordi"));
+}

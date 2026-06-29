@@ -3,7 +3,7 @@ const Dir = std.Io.Dir;
 
 const eql = std.mem.eql;
 
-const iconMap = std.StaticStringMap([]const u8).initComptime(.{
+const icon_map = std.StaticStringMap([]const u8).initComptime(.{
     // Programming languages
     .{ ".zig", "\u{e6a9} " },
     .{ ".zon", "\u{e6a9} " },
@@ -85,7 +85,7 @@ pub fn getIcon(entry: Dir.Entry) []const u8 {
     if (eql(u8, entry.name, "Dockerfile")) return "\u{e7b0} ";
     if (eql(u8, entry.name, "LICENSE")) return "\u{e60a} ";
 
-    return iconMap.get(ext) orelse "\u{f15b} ";
+    return icon_map.get(ext) orelse "\u{f15b} ";
 }
 
 test "getIcon returns zig icon for .zig files" {

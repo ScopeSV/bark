@@ -13,10 +13,14 @@ const Writer = std.Io.Writer;
 
 const bark = @import("bark");
 
+test {
+    _ = @import("print.zig");
+}
+
 fn runBark(ctx: pluck.Context) !void {
     var buf: [4096]u8 = undefined;
-    var fileWriter = std.Io.File.stdout().writer(ctx.io, &buf);
-    var stdout = &fileWriter.interface;
+    var file_writer = std.Io.File.stdout().writer(ctx.io, &buf);
+    var stdout = &file_writer.interface;
 
     const path = if (ctx.argStr("path").len > 0) ctx.argStr("path") else ".";
 
@@ -27,16 +31,18 @@ fn runBark(ctx: pluck.Context) !void {
 
     const opts = printer.Opts{
         .path = path,
-        .maxDepth = if (ctx.argInt("depth") > 0) ctx.argInt("depth") else 1000,
-        .noColor = ctx.argBool("no-color"),
-        .noIcon = ctx.argBool("no-icon"),
+        .max_depth = if (ctx.argInt("depth") > 0) ctx.argInt("depth") else 1000,
+        .no_color = ctx.argBool("no-color"),
+        .no_icon = ctx.argBool("no-icon"),
         .size = ctx.argBool("size"),
-        .noGit = ctx.argBool("no-git"),
-        .showAll = ctx.argBool("all"),
-        .gitIgnored = ctx.argBool("gitignored"),
-        .onlyDirs = ctx.argBool("only-dirs"),
-        .onlyFiles = ctx.argBool("only-files"),
+        .no_git = ctx.argBool("no-git"),
+        .show_all = ctx.argBool("all"),
+        .git_ignored = ctx.argBool("gitignored"),
+        .only_dirs = ctx.argBool("only-dirs"),
+        .only_files = ctx.argBool("only-files"),
+        .pattern = ctx.argStr("pattern"),
     };
+
     const p = try Printer.init(ctx.alloc, ctx.io, stdout, opts);
     try p.execute(dir);
     try stdout.flush();
@@ -44,12 +50,12 @@ fn runBark(ctx: pluck.Context) !void {
 
 pub fn main(init: std.process.Init) !void {
     const alloc: std.mem.Allocator = init.arena.allocator();
-    const argsInp = try init.minimal.args.toSlice(alloc);
+    const args_inp = try init.minimal.args.toSlice(alloc);
 
     const config = pluck.Config{
         .name = "Bark",
         .desc = "",
-        .userArgs = argsInp,
+        .user_args = args_inp,
         .flags = &.{
             .{
                 .desc = "Set max directory depth (default: 1000)",
@@ -93,7 +99,6 @@ pub fn main(init: std.process.Init) !void {
                 .short = "",
                 .type = .Bool,
             },
-
             .{
                 .desc = "Only show directories, hide files",
                 .long = "--only-dirs",
@@ -105,6 +110,12 @@ pub fn main(init: std.process.Init) !void {
                 .long = "--only-files",
                 .short = "",
                 .type = .Bool,
+            },
+            .{
+                .desc = "Match on pattern. ex --pattern *.zig",
+                .long = "--pattern",
+                .short = "-p",
+                .type = .Str,
             },
         },
         .positionals = &.{.{

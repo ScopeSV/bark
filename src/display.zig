@@ -22,9 +22,9 @@ pub const Connector = enum {
 };
 
 pub fn compareEntries(_: void, a: Dir.Entry, b: Dir.Entry) bool {
-    const aIsDir = a.kind == .directory;
-    const bIsDir = b.kind == .directory;
-    if (aIsDir != bIsDir) return aIsDir;
+    const a_is_dir = a.kind == .directory;
+    const b_is_dir = b.kind == .directory;
+    if (a_is_dir != b_is_dir) return a_is_dir;
     return std.mem.order(u8, a.name, b.name) == .lt;
 }
 
@@ -49,7 +49,7 @@ pub fn printEntry(
     icon: []const u8,
     name: []const u8,
     size: []const u8,
-    gitStatus: []const u8,
+    git_status: []const u8,
 ) !void {
     try writer.print(
         "{s}{s}{s}{s}{s}{s}\n",
@@ -59,7 +59,7 @@ pub fn printEntry(
             icon,
             name,
             size,
-            gitStatus,
+            git_status,
         },
     );
 }
