@@ -21,6 +21,7 @@ pub const Opts = struct {
     gitIgnored: bool = false,
     onlyDirs: bool = false,
     onlyFiles: bool = false,
+    pattern: []const u8 = "",
 };
 
 const Summary = struct {
@@ -117,6 +118,51 @@ pub const Printer = struct {
         return (!self.opts.gitIgnored and !self.opts.showAll and gitStatus != null and std.mem.eql(u8, gitStatus.?, "!!"));
     }
 
+    fn shouldIncludeEntry(self: Printer, entry: Dir.Entry, gitStatus: ?[]const u8) bool {
+        if (!self.opts.showAll and entry.name[0] == '.') return false;
+        if (self.opts.onlyDirs and entry.kind != .directory) return false;
+        if (self.opts.onlyFiles and entry.kind != .file) return false;
+        if (self.shouldSkipLine(gitStatus orelse "")) return false;
+
+        return true;
+    }
+
+    fn matchPattern(pattern: []const u8, value: []const u8) bool {
+        if (pattern.len == 0) return value.len == 0;
+        if (pattern[0] == '*') {
+            return matchPattern(pattern[1..], value) or (value.len > 0 and matchPattern(pattern, value[1..]));
+        }
+
+        if (value.len == 0) return false;
+
+        return pattern[0] == value[0] and matchPattern(pattern[1..], value[1..]);
+    }
+
+    fn entryMatchesPattern(self: Printer, full_path: []const u8, entry: Dir.Entry) bool {
+        return matchPattern(self.opts.pattern, entry.name) or matchPattern(self.opts.pattern, full_path);
+    }
+
+    fn dirContainsPattern(self: Printer, dir: Dir, depth: usize, dir_path: []const u8) !bool {
+        if (depth >= self.opts.maxDepth) return false;
+
+        var it = dir.iterate();
+
+        while (try it.next(self.io)) |entry| {
+            if (!self.opts.showAll and entry.name[0] == '.') continue;
+
+            const full_path = try self.getFullPath(dir_path, entry);
+            if (self.entryMatchesPattern(full_path, entry)) return true;
+            if (entry.kind == .directory) {
+                const sub_dir = dir.openDir(self.io, entry.name, .{ .iterate = true }) catch continue;
+
+                if (try self.dirContainsPattern(sub_dir, depth + 1, full_path)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     fn printTree(self: Printer, dir: Dir, prefix: []const u8, depth: usize, dirPath: []const u8) !void {
         if (depth >= self.opts.maxDepth) return;
 
@@ -130,16 +176,30 @@ pub const Printer = struct {
 
         std.mem.sort(Dir.Entry, entries.items, {}, display.compareEntries);
 
-        for (entries.items, 0..) |entry, i| {
-            if (self.opts.onlyDirs and entry.kind != .directory) continue;
-            if (self.opts.onlyFiles and entry.kind != .file) continue;
+        var visible_entries: std.ArrayList(Dir.Entry) = .empty;
+        for (entries.items) |entry| {
+            const full_path = try self.getFullPath(dirPath, entry);
+            const raw_git_status = self.gitStatusMap.get(full_path);
+            if (!self.shouldIncludeEntry(entry, raw_git_status)) continue;
+
+            if (self.opts.pattern.len > 0 and !self.entryMatchesPattern(full_path, entry)) {
+                if (entry.kind != .directory) continue;
+
+                const sub_dir = dir.openDir(self.io, entry.name, .{ .iterate = true }) catch continue;
+                if (!try self.dirContainsPattern(
+                    sub_dir,
+                    depth + 1,
+                    full_path,
+                )) continue;
+            }
+
+            try visible_entries.append(self.alloc, entry);
+        }
+
+        for (visible_entries.items, 0..) |entry, i| {
             const fullPath = try self.getFullPath(dirPath, entry);
-            const rawGitStatus = self.gitStatusMap.get(fullPath);
-
-            if (self.shouldSkipLine(rawGitStatus orelse "")) continue;
-
             const gitStatus = try self.getLineGitStatus(fullPath);
-            const isLast = self.checkIsLast(entries, i);
+            const isLast = self.checkIsLast(visible_entries, i);
             const connector = self.getLineConnector(isLast);
             const icon = try self.getLineIcon(entry);
             const coloredName = try self.getLineColor(entry);
@@ -182,3 +242,20 @@ pub const Printer = struct {
         try self.writer.print("\n{d} {s}, {d} {s}\n", .{ self.summary.dirs, directoryLabel, self.summary.files, fileLabel });
     }
 };
+
+test "pattern matching supports star wildcard" {
+    try std.testing.expect(Printer.matchPattern("*", "test"));
+    try std.testing.expect(Printer.matchPattern("t*", "test"));
+    try std.testing.expect(Printer.matchPattern("*t", "test"));
+    try std.testing.expect(Printer.matchPattern("te*t", "test"));
+    try std.testing.expect(!Printer.matchPattern("te*t", "tes"));
+    try std.testing.expect(Printer.matchPattern("*.zig", "build.zig"));
+    try std.testing.expect(Printer.matchPattern("*bu*", "build.zig"));
+    try std.testing.expect(Printer.matchPattern("bu*", "build.zig"));
+    try std.testing.expect(Printer.matchPattern("build.*", "build.zig"));
+    try std.testing.expect(!Printer.matchPattern("*zig", "build.ziggad"));
+
+    try std.testing.expect(!Printer.matchPattern("*bu", "build.zig"));
+    try std.testing.expect(!Printer.matchPattern("*.zon", "build.zig"));
+    try std.testing.expect(!Printer.matchPattern("te*t", "mordi"));
+}

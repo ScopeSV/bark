@@ -13,6 +13,10 @@ const Writer = std.Io.Writer;
 
 const bark = @import("bark");
 
+test {
+    _ = @import("print.zig");
+}
+
 fn runBark(ctx: pluck.Context) !void {
     var buf: [4096]u8 = undefined;
     var fileWriter = std.Io.File.stdout().writer(ctx.io, &buf);
@@ -36,7 +40,9 @@ fn runBark(ctx: pluck.Context) !void {
         .gitIgnored = ctx.argBool("gitignored"),
         .onlyDirs = ctx.argBool("only-dirs"),
         .onlyFiles = ctx.argBool("only-files"),
+        .pattern = ctx.argStr("pattern"),
     };
+
     const p = try Printer.init(ctx.alloc, ctx.io, stdout, opts);
     try p.execute(dir);
     try stdout.flush();
@@ -93,7 +99,6 @@ pub fn main(init: std.process.Init) !void {
                 .short = "",
                 .type = .Bool,
             },
-
             .{
                 .desc = "Only show directories, hide files",
                 .long = "--only-dirs",
@@ -105,6 +110,12 @@ pub fn main(init: std.process.Init) !void {
                 .long = "--only-files",
                 .short = "",
                 .type = .Bool,
+            },
+            .{
+                .desc = "Match on pattern. ex --pattern *.zig",
+                .long = "--pattern",
+                .short = "-p",
+                .type = .Str,
             },
         },
         .positionals = &.{.{
