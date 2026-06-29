@@ -72,6 +72,7 @@ bark [options] [path]
 | Flag | Description |
 |------|-------------|
 | `--size`, `-s` | Show file sizes |
+| `--pattern` | Filter by pattern |
 | `--depth N` | Max directory depth (default: 1000) |
 | `--all`, `-a` | Show hidden files |
 | `--no-color` | Disable colors |
@@ -96,6 +97,9 @@ bark --depth 3 --all
 
 # Minimal output
 bark --no-color --no-icon --no-git
+
+# Filter by pattern, only show Zig files
+bark --pattern "*.zig"
 ```
 
 ## Requirements
